@@ -2,7 +2,7 @@
 
 给 ChatGPT 网页的推理滑块加上六种龙娘立绘。拖动晶石，刻度逐个点亮，光流跟着手走。拉到龙帝档，金色闪电会在滑轨上方持续跳动。
 
-[**下载 Chrome 扩展**](https://github.com/loong0306/gpt-power-stepped-slider/releases/latest/download/longniang-chrome.zip) · [全部版本](https://github.com/loong0306/gpt-power-stepped-slider/releases) · [高清拖动演示](https://github.com/loong0306/gpt-power-stepped-slider/releases/download/v1.3.0/slider.mp4) · [六档并排演示](https://github.com/loong0306/gpt-power-stepped-slider/releases/download/v1.3.0/gallery.mp4)
+[**下载 Chrome 扩展**](https://github.com/loong0306/gpt-power-stepped-slider/releases/latest/download/longniang-chrome.zip) · [全部版本](https://github.com/loong0306/gpt-power-stepped-slider/releases) · [拖动演示 · 有声](https://github.com/loong0306/gpt-power-stepped-slider/releases/latest/download/slider.mp4) · [六档并排演示 · 有声](https://github.com/loong0306/gpt-power-stepped-slider/releases/latest/download/gallery.mp4)
 
 <p align="center">
   <img src="docs/slider.gif" width="360" alt="晶石沿着滑轨从轻度拖到 Ultra，角色和光效随档位变化">

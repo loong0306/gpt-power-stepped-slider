@@ -96,8 +96,10 @@ try {
   assert.equal((await state(five)).image,'none')
   assert.equal(await layers(five).count(),0)
   assert.equal(await gauge(five).count(),0)
+  const nativeHeight = (await button(five).boundingBox()).height
   await page.goto('https://chatgpt.com/fixture')
   await frame()
+  assert.equal((await button(five).boundingBox()).height,nativeHeight,'closed label must not enlarge the native button')
   assert.ok((await label(five)).includes('龙宗'),'missing extension on matching origin')
   await clickOpen(five)
   const first = await check(five,2)
@@ -358,11 +360,42 @@ try {
   await page.waitForTimeout(660)
   await Promise.all(levels.map((_,i)=>verifyEffects(sections.nth(i))))
   console.log('All six characters have moving back, front and rail effects')
-  await page.screenshot({path:join(dist,'龙娘-浏览器插件预览.png'),fullPage:true})
+  // Measure the visible text in each button, including the generated ::after.
+  // All six names are coloured, while the fixture's pill and page are neutral.
+  async function checkGallery(file) {
+    const png=await page.screenshot({path:join(dist,file),fullPage:true,scale:'css'})
+    const offsets=await page.locator('section button').evaluateAll(async (buttons,src)=>{
+      const img=new Image()
+      img.src='data:image/png;base64,'+src
+      await img.decode()
+      const canvas=document.createElement('canvas')
+      canvas.width=img.width
+      canvas.height=img.height
+      const ctx=canvas.getContext('2d')
+      ctx.drawImage(img,0,0)
+      return buttons.map(b=>{
+        const {x,y,width,height}=b.getBoundingClientRect()
+        const pixels=ctx.getImageData(x,y,width,height)
+        const rows=[]
+        for(let i=0;i<pixels.data.length;i+=4) {
+          const [r,g,b]=pixels.data.subarray(i,i+3)
+          if(Math.max(r,g,b)-Math.min(r,g,b)>40) rows.push(Math.floor(i/4/pixels.width))
+        }
+        return {height,offset:(rows[0]+rows.at(-1)+1-height)/2}
+      })
+    },png.toString('base64'))
+    assert.equal(offsets.length,levels.length)
+    for (const [i,{height,offset}] of offsets.entries()) {
+      assert.equal(height,nativeHeight)
+      assert.ok(Math.abs(offset)<=1,levels[i].name+' vertical offset: '+offset+'px')
+    }
+    console.log(file,'vertical offsets (CSS px)',offsets.map(r=>r.offset))
+  }
+  await checkGallery('龙娘-浏览器插件预览.png')
   await page.evaluate(()=>{document.documentElement.style.colorScheme='light'})
   await frame()
   for (let i=0;i<6;i++) await check(sections.nth(i),i)
-  await page.screenshot({path:join(dist,'龙娘-浏览器插件浅色预览.png'),fullPage:true})
+  await checkGallery('龙娘-浏览器插件浅色预览.png')
   assert.deepEqual(errors,[])
   console.log('Six images × two color schemes passed')
 } finally {

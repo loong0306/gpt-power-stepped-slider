@@ -75,7 +75,9 @@ button[data-composer-navigation-target="reasoning"][data-longniang] {
   & :is([data-model-selection-label] + span.text-secondary:last-child,
         [data-reasoning-effort]):not(:has(*)),
   &[aria-expanded="true"] [data-tooltip-overflow-target] > span > span > span:only-child:not(:has(*)) {
+    /* The hidden label must not add its inherited leading below the visible name. */
     font-size: 0;
+    line-height: 0;
     &::after {
       content: var(--ln-name) / "";
       font: 600 13px/18px system-ui, sans-serif;
