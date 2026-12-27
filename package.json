@@ -1,0 +1,24 @@
+{
+  "name": "longniang",
+  "version": "1.3.0",
+  "private": true,
+  "scripts": {
+    "start": "npm run build",
+    "build": "node scripts/package-browser.mjs",
+    "pack": "node scripts/package-browser.mjs --zip",
+    "test": "npm run test:browser",
+    "test:browser": "npm run pack && node tests/browser.integration.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.0"
+  },
+  "description": "Animated dragon portraits and a glowing reasoning slider for ChatGPT on the web.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loong0306/gpt-power-stepped-slider.git"
+  }
+}

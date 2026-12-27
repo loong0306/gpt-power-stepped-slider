@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>龙娘 · 浏览器扩展测试</title>
+<style>
+  :root {color-scheme:dark; --app-menu-max-height: 352px; --radix-dropdown-menu-content-available-height:354px;
+    font:14px/20px system-ui,sans-serif; background:light-dark(#f2f2f4,#141415); color:light-dark(#262628,#efefef)}
+  * {box-sizing:border-box}
+  body {margin:0; padding:22px; display:grid; grid-template-columns:repeat(3,280px); gap:24px}
+  section {display:flex; flex-direction:column; align-items:center; gap:10px}
+  [role=menu] {order:-1; width:280px; overflow-y:auto; max-height:var(--app-menu-max-height);
+    background:light-dark(white,#2d2d2e); border-radius:16px; box-shadow:0 4px 18px #0001,inset 0 0 0 1px #8882}
+  .clip {overflow:clip; height:100%}
+  .panel {display:flex; flex-direction:column; padding:4px}
+  [data-effort-header] {height:36px; display:flex; align-items:center; justify-content:center}
+  [data-model-picker-view-toggle] {display:flex; gap:6px; align-items:center; white-space:nowrap}
+  [data-model-picker-view-toggle]::after {content:""; width:6px; height:6px; border:solid currentColor;
+    border-width:1.5px 1.5px 0 0; transform:rotate(45deg); opacity:.6}
+  [data-power-disabled], .text-secondary {color:light-dark(#595959,#afafaf)}
+  .grid {display:grid; align-items:center; padding-block:4px}
+  [role=status] {position:absolute; width:1px; height:1px; overflow:hidden}
+  [data-model-picker-power-slider] {display:flex; flex-direction:column; height:32px; margin:0 2px; padding:2px 6px}
+  .root {display:grid; align-items:center; position:relative; height:28px}
+  [data-reasoning-slider] {cursor:pointer; touch-action:none; position:relative; height:24px; border-radius:20px;
+    background:linear-gradient(90deg,#3989fa,var(--tone) var(--pos),transparent var(--pos)),light-dark(#e5e5e7,#494949)}
+  [data-reasoning-slider]:focus-visible {outline:2px solid #5c9de9; outline-offset:3px}
+  .ticks {position:absolute; inset:0 11px; display:flex; justify-content:space-between; align-items:center}
+  .ticks span {width:4px;height:4px;border-radius:100%;background:light-dark(#999,#aaa)}
+  .ticks span[data-selected=true] {background:white}
+  [role=slider] {position:absolute; left:var(--pos); top:50%; width:28px; height:28px; border-radius:100%;
+    background:white; box-shadow:0 1px 5px #0002; transform:translate(-50%,-50%)}
+  button {font:inherit; color:inherit; background:light-dark(#fff,#2e2e30); padding:7px 15px; border-radius:22px;
+    cursor:pointer; border:0}
+</style>
+<body>
+<script nonce="local-test">
+// Minimal page-owned fixture based on the visible web picker's semantic markers.
+// No account, client bundle, code injection from the test driver, or external requests.
+const sol = ['gpt-6-2-thinking-wm', '6.2 Sol']
+const astra = ['gpt-6-3-thinking-wm', '6.3 Astra']
+const terra = ['gpt-6.1-terra', '6.1 Terra']
+const luna = ['gpt-6-luna', '6 Luna']
+const levels = [
+  ['low','轻度'], ['medium','中'], ['high','高'], ['xhigh','极高'], ['max','Max'], ['ultra','Ultra']
+]
+function single(model, entries) {
+  return entries.map(([effort,name])=>({model,effort,name}))
+}
+const mixed = [
+  ...single(sol, [['instant','即时'],['medium','中'],['high','高']]),
+  ...single(astra, [['low','轻度'],['medium','中'],['pro','Pro']])
+]
+let serial = 0
+function addPicker(options, initial, expanded = false) {
+  const steps = options.length
+  const explicit = options.every(o=>o.model===options[0].model)
+  const section = document.createElement('section')
+  const menuId = 'picker-' + serial++
+  document.body.append(section)
+  const button = document.createElement('button')
+  button.dataset.composerNavigationTarget = 'reasoning'
+  button.setAttribute('aria-label','选择 ChatGPT 模型')
+  button.setAttribute('aria-haspopup','menu')
+  section.append(button)
+  let index = initial, commits = 0, menu, resize
+  section.dataset.commits = 0
+  function trigger() {
+    const {model:[model,title],effort,name} = options[index]
+    if (effort) button.dataset.selectedReasoningEffort = effort
+    else delete button.dataset.selectedReasoningEffort
+    button.ariaExpanded = String(!!menu)
+    button.dataset.state = menu ? 'open' : 'closed'
+    if (menu) button.setAttribute('aria-controls',menuId)
+    else button.removeAttribute('aria-controls')
+    button.innerHTML = '<span data-tooltip-overflow-target="true"><span><span><span>' +
+      (menu ? '选择模型' : '<span data-model-selection-label="'+model+'">'+title+'</span> <span class="text-secondary">'+name+'</span>') +
+      '</span></span></span></span>'
+  }
+  function close() {
+    resize.disconnect()
+    menu.remove()
+    menu = undefined
+    trigger()
+  }
+  function open() {
+    menu = document.createElement('div')
+    menu.id = menuId
+    menu.dataset.state = 'open'
+    menu.setAttribute('role','menu')
+    menu.innerHTML = `
+      <div role="group" data-model-picker-view="simple" data-merged-picker="true">
+        <div class="clip" data-active="true" aria-hidden="false">
+          <div class="panel">
+            <div data-active="true"><div data-explicit-model="${explicit}" data-effort-header="true">
+              <div role="menuitem" data-model-picker-view-toggle="true">
+                <span data-model-selection-label=""></span>
+                <span data-power-disabled="false"></span>
+              </div>
+            </div></div>
+            <div data-active="true"><div class="grid">
+              <span role="status"></span>
+              <div data-model-picker-power-slider>
+                <span class="root" data-locked="false" data-dragging="false">
+                  <div role="menuitem" tabindex="0" data-reasoning-slider="true">
+                    <div class="ticks">${options.map((_,i)=>'<span style="--power-slider-tick: '+i+'" data-hovered="false"></span>').join('')}</div>
+                    <span role="slider" aria-hidden="true" aria-valuemin="0" aria-valuemax="${steps-1}"></span>
+                  </div>
+                </span>
+              </div>
+            </div></div>
+          </div>
+        </div>
+        <div data-active="false" aria-hidden="true" hidden><div data-model-picker-list="true">选择模型</div></div>
+      </div>`
+    const panel = menu.querySelector('.panel')
+    const root = menu.querySelector('.root')
+    const rail = menu.querySelector('[data-reasoning-slider]')
+    const thumb = menu.querySelector('[role=slider]')
+    const ticks = menu.querySelectorAll('.ticks span')
+    const view = menu.firstElementChild
+    resize = new ResizeObserver(() => {
+      view.style.height = 'min(' + panel.offsetHeight + 'px, var(--app-menu-max-height))'
+    })
+    resize.observe(panel)
+    let holding = false
+    function preview(i, portion = i/(steps-1)) {
+      const {model:[model,title],name} = options[i]
+      const modelLabel = menu.querySelector('[data-model-selection-label]')
+      modelLabel.dataset.modelSelectionLabel = holding ? '' : model
+      modelLabel.textContent = title
+      menu.querySelector('[data-power-disabled]').textContent = name
+      menu.querySelector('[role=status]').textContent = name+'，第 '+(i+1)+' 项，共 '+steps+' 项。'
+      thumb.setAttribute('aria-valuenow', index)
+      ticks.forEach((t,j) => t.dataset.selected = String(j<=i))
+      root.dataset.dragging = String(holding)
+      rail.style.setProperty('--pos', 13 + (256 - 26) * portion + 'px')
+      rail.style.setProperty('--tone', ['#3989fa','#448eff','#7175ed','#9667ee','#bd71d9','#f69555'][i])
+    }
+    function commit(i) {
+      if (i !== index) section.dataset.commits = ++commits
+      index = i
+      holding = false
+      preview(i)
+      trigger()
+    }
+    function move(event) {
+      const {left,width} = rail.getBoundingClientRect()
+      const p = Math.max(0,Math.min(1,(event.clientX-left-13)/(width-26)))
+      const i = Math.round(p*(steps-1))
+      preview(i,p)
+      return i
+    }
+    rail.onpointerdown = e => {rail.setPointerCapture(e.pointerId); holding=true; move(e)}
+    rail.onpointermove = e => {if (holding) move(e)}
+    rail.onpointerup = e => {if (holding) commit(move(e))}
+    rail.onpointercancel = () => {holding=false; preview(index)}
+    rail.onkeydown = e => {
+      if (e.key === 'Escape') {
+        if (holding) rail.onpointercancel()
+        else close()
+      } else if (e.key === 'ArrowRight') commit(Math.min(steps-1,index+1))
+      else if (e.key === 'ArrowLeft') commit(Math.max(0,index-1))
+    }
+    preview(index)
+    trigger()
+    const portal = menu
+    requestAnimationFrame(() => {if (menu === portal) section.append(portal)})
+  }
+  button.onclick = () => menu ? close() : open()
+  if (expanded) open()
+  else trigger()
+}
+if (location.search === '?slider') {
+  document.body.style.gridTemplateColumns='280px'
+  addPicker(single(astra,levels),0,true)
+} else if (location.search === '?gallery') {
+  for (let i=0; i<6; i++) addPicker(single(astra, levels),i,true)
+} else if (location.search === '?mixed') {
+  for (let i=0; i<6; i++) addPicker(mixed,i,true)
+} else if (location.search === '?variants') {
+  addPicker(mixed.slice(0,5), 0)
+  addPicker(mixed, 0)
+  addPicker(single(terra, [['light','Light'],['medium','Medium'],['high','High'],['extra_high','Extra High']]), 0)
+  addPicker(single(luna, [['none','Instant'],['medium','中等'],['max','最大']]), 0)
+  addPicker(single(astra, [['low','輕度'],['medium','中'],['high','高'],['xhigh','極高'],['pro','Pro']]), 0)
+  addPicker(single(sol, [[null,'Instant'],['high','High']]), 0)
+} else {
+  addPicker(single(astra, levels.slice(0,5)),2)
+  addPicker(single(astra, levels),0)
+}
+</script>
+</body>
+</html>
