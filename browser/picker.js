@@ -5,19 +5,25 @@
   const blocked = ':disabled, [aria-disabled="true"], [data-disabled]:not([data-disabled="false"]), [data-locked="true"], [data-lock-reason]'
   const controls = new Map()
   const aliases = new Map()
-  for (const [key, labels] of Object.entries({
-    low: ['instant', 'none', '即时', '即時', '即时回复', '即時回覆', 'light', '轻度', '輕度', '低'],
-    medium: ['中', '中等'],
-    high: ['高'],
-    xhigh: ['extrahigh', 'veryhigh', '极高', '極高', '超高'],
-    max: ['最大', '最高'],
-    ultra: ['pro']
-  })) {
-    for (const token of [key, ...labels]) aliases.set(token, key)
+  for (const [key, effort, ...labels] of [
+    ['low', 'Instant', 'none', '即时', '即時', '即时回复', '即時回覆'],
+    ['low', 'Low', 'light', '轻度', '輕度', '低'],
+    ['medium', 'Medium', '中', '中等'],
+    ['high', 'High', '高'],
+    ['xhigh', 'XHigh', 'extrahigh', 'veryhigh', '极高', '極高', '超高'],
+    ['max', 'Max', '最大', '最高'],
+    ['ultra', 'Pro'],
+    ['ultra', 'Ultra']
+  ]) {
+    for (const token of [effort, ...labels]) aliases.set(normalize(token), {key, effort})
+  }
+
+  function normalize(text) {
+    return text?.toLowerCase().replace(/[\s_-]+/g, '')
   }
 
   function level(text) {
-    return aliases.get(text?.toLowerCase().replace(/[\s_-]+/g, ''))
+    return aliases.get(normalize(text))
   }
 
   function mark(element, key) {
@@ -26,11 +32,18 @@
     else element.removeAttribute('data-longniang')
   }
 
+  function markButton(button, selection) {
+    mark(button, selection?.key)
+    if (!selection) button.style.removeProperty('--ln-effort')
+    else button.style.setProperty('--ln-effort', '"（' + selection.effort + '）"')
+  }
+
   function closedLevel(button) {
     const model = button.querySelector('[data-model-selection-label]')
     if (!/^gpt-\d/i.test(model?.dataset.modelSelectionLabel)) return
     const label = button.querySelector('[data-reasoning-effort], [data-model-selection-label] + span.text-secondary')
-    return level(button.dataset.selectedReasoningEffort || label?.dataset.reasoningEffort || label?.textContent)
+    const effort = button.dataset.selectedReasoningEffort || label?.dataset.reasoningEffort
+    return level(effort || label?.textContent)
   }
 
   function readPicker(menu, previous) {
@@ -82,9 +95,9 @@
       const parts = status.match(/^([^,，]+)[,，]\s*(?:第\s*|item\s+)?(\d+)\s*(?:[项項][,，]\s*共\s*|of\s+)(\d+)/i)
       if (parts && Number(parts[2]) === count && Number(parts[3]) === ticks.length) text = parts[1]
     }
-    const key = level(text)
-    if (key) return {
-      view, slider, key, rail, ticks, thumb,
+    const selection = level(text)
+    if (selection) return {
+      view, slider, ...selection, rail, ticks, thumb,
       held: !!slider.querySelector('[data-dragging="true"], [data-pointer-down="true"]'),
       locked: Array.from(ticks).some(t=>t.matches(blocked))
     }
@@ -123,7 +136,7 @@
       const next = usable ? readPicker(menu, previous) : undefined
       if (previous?.view !== next?.view) mark(previous?.view)
       mark(next?.view, next?.key)
-      mark(button, usable && button.ariaExpanded === 'false' ? closedLevel(button) : next?.key)
+      markButton(button, usable && button.ariaExpanded === 'false' ? closedLevel(button) : next)
       const stage = next?.slider.parentElement
       if (effects && !effects.attachedTo(stage)) {
         effects.dispose()
@@ -142,7 +155,7 @@
         observer.disconnect()
         effects?.dispose()
         mark(previous?.view)
-        mark(button)
+        markButton(button)
       }
     }
   }

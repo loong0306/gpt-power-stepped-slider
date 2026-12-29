@@ -62,6 +62,7 @@ try {
     const art = getComputedStyle(el('.grid'),'::before')
     return {
       title:getComputedStyle(el('[data-power-disabled]'),'::before').content,
+      effort:el('[data-power-disabled]').textContent,
       key:el('[data-model-picker-view]').dataset.longniang,
       size:[art.width,art.height], position:art.backgroundPosition, image:art.backgroundImage,
       button:getComputedStyle(el('[data-tooltip-overflow-target] > span > span > span'),'::after').content,
@@ -71,12 +72,15 @@ try {
       commits:Number(section.dataset.commits)
     }
   })
-  const check = async (section, i) => {
+  const standard = ['龙崽（Low）','龙王（Medium）','龙宗（High）','龙尊（XHigh）','龙圣（Max）','龙帝（Ultra）']
+  const special = {即时:'龙崽（Instant）',Instant:'龙崽（Instant）',Pro:'龙帝（Pro）'}
+  const check = async (section, i, fallback) => {
     const {key,name,size} = levels[i]
     const data = await state(section)
     assert.equal(data.key,key,JSON.stringify(data))
     assert.ok(data.title.includes(name),JSON.stringify(data))
-    assert.ok(data.button.includes(name),JSON.stringify(data))
+    const expected = special[data.effort || fallback] || standard[i]
+    assert.equal(data.button, '"'+expected+'" / ""')
     assert.deepEqual(data.size,[size+'px',size+'px'])
     assert.equal(data.position,(i%3)*50+'% '+(i<3?0:100)+'%')
     assert.equal(data.h,299)
@@ -100,7 +104,16 @@ try {
   await page.goto('https://chatgpt.com/fixture')
   await frame()
   assert.equal((await button(five).boundingBox()).height,nativeHeight,'closed label must not enlarge the native button')
-  assert.ok((await label(five)).includes('龙宗'),'missing extension on matching origin')
+  assert.equal(await label(five),'"龙宗（High）" / ""')
+  await button(five).screenshot({path:join(dist,'龙娘-档位按钮预览.png')})
+  // Prefer the committed key over stale text. The same portrait can represent distinct modes.
+  for (const [effort,expected] of [
+    ['instant','龙崽（Instant）'],['low',standard[0]],['medium',standard[1]],['high',standard[2]],
+    ['xhigh',standard[3]],['max',standard[4]],['ultra',standard[5]],['pro','龙帝（Pro）'],['low',standard[0]]
+  ]) {
+    await button(six).evaluate((el,key)=>el.dataset.selectedReasoningEffort=key,effort)
+    assert.equal(await label(six),'"'+expected+'" / ""')
+  }
   await clickOpen(five)
   const first = await check(five,2)
   assert.match(first.image,/^url\("chrome-extension:\/\/[a-p]{32}\/dragons.png"\)$/)
@@ -219,7 +232,7 @@ try {
   assert.equal(await layers(six).count(),0)
   assert.equal(await gauge(six).count(),0)
   assert.equal(await button(six).getAttribute('data-longniang'),'medium')
-  assert.ok((await label(six)).includes('龙王'))
+  assert.equal(await label(six),'"龙王（Medium）" / ""')
   await clickOpen(six)
   await check(six,1)
   console.log('Keyboard, Escape, reopen and independent picker state passed')
@@ -282,11 +295,14 @@ try {
   for (const [index,[order,efforts]] of variants.entries()) {
     const section = sections.nth(index)
     const last = order.length-1
-    assert.ok((await label(section)).includes('龙崽'),'closed first level, fixture '+index)
+    const closed = await label(section)
     await clickOpen(section)
+    assert.equal(closed,(await check(section,order[0])).button)
     await drag(section,0,last,order,efforts)
+    const preview = (await state(section)).button
     await button(section).click()
-    assert.ok((await label(section)).includes(levels[order[last]].name),'closed last level, fixture '+index)
+    assert.equal(await label(section),preview)
+    assert.equal((await button(section).boundingBox()).height,nativeHeight)
     await clickOpen(section)
     await drag(section,last,0,order,efforts)
   }
@@ -310,17 +326,17 @@ try {
   // During a redraw, a missing title can be recovered from an announcement
   // only if it is for this position. Never substitute a stale committed value.
   await six.locator('[data-power-disabled]').evaluate(el=>el.textContent='')
-  await check(six,5)
+  await check(six,5,'Pro')
   await six.locator('[role=status]').evaluate(el=>el.textContent='High, item 3 of 6')
   assert.equal((await state(six)).key,undefined)
   await six.locator('[role=slider]').evaluate(el=>el.setAttribute('aria-valuetext','Pro'))
   await frame()
-  await check(six,5)
+  await check(six,5,'Pro')
   await six.locator('[role=slider]').evaluate(el=>el.setAttribute('aria-valuenow','2'))
   assert.equal((await state(six)).key,undefined)
   await six.locator('.ticks span').last().evaluate(t=>t.dataset.reasoningEffort='ultra')
   await frame()
-  await check(six,5)
+  await check(six,5,'Ultra')
   await six.locator('.ticks span').last().evaluate(t=>t.dataset.locked='true')
   assert.equal((await state(six)).key,undefined)
   // Simulate navigating within the SPA, replacing the composer and keeping

@@ -79,10 +79,10 @@ button[data-composer-navigation-target="reasoning"][data-longniang] {
     font-size: 0;
     line-height: 0;
     &::after {
-      content: var(--ln-name) / "";
+      content: var(--ln-name) var(--ln-effort) / "";
       font: 600 13px/18px system-ui, sans-serif;
       color: var(--ln-ink);
-      letter-spacing: .5px;
+      white-space: nowrap;
     }
   }
 }

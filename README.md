@@ -27,6 +27,8 @@
 
 ## 六种形态
 
+输入栏的模型按钮会同时显示角色和推理档位，例如「6.3 Astra 龙宗（High）」。轻度显示为「龙崽（Low）」，极高显示为「龙尊（XHigh）」。混合菜单中的 Instant 和 Pro 保留各自的名称。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/levels-dark.png">
   <img src="docs/levels-light.png" alt="六种形态的菜单预览。上排从左到右为龙崽、龙王、龙宗，下排为龙尊、龙圣、龙帝。">
@@ -34,10 +36,10 @@
 
 | 角色 | 常见推理强度标签 | 动态效果 |
 | --- | --- | --- |
-| 龙崽 | 即时 / Instant、轻度 / Light / Low | 星点从书页飞出，头顶星座闪烁 |
+| 龙崽 | 即时 / Instant、轻度 / Low | 星点从书页飞出，头顶星座闪烁 |
 | 龙王 | 中 / Medium | 双彗星绕行，王冠和法杖泛蓝光 |
 | 龙宗 | 高 / High | 紫晶碎片悬浮，星光环绕掌心晶石 |
-| 龙尊 | 极高 / Extra High / XHigh | 紫色法阵旋转，剑柄掠过亮光 |
+| 龙尊 | 极高 / XHigh | 紫色法阵旋转，剑柄掠过亮光 |
 | 龙圣 | Max | 双翼泛金光，白羽飘落，金色电弧跳动 |
 | 龙帝 | Pro / Ultra | 火弧沿龙身升起，分叉闪电环绕晶石 |
 
